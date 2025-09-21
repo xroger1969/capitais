@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Quiz Capitais do Mundo</title>
+<style>
+  :root{
+    --bg:#0f172a;--panel:#111827;--muted:#374151;--ink:#e5e7eb;--accent:#22d3ee;--ok:#22c55e;--no:#ef4444;--warn:#f59e0b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,'Helvetica Neue',Arial,sans-serif;background:linear-gradient(180deg,#0b1023, #0f172a 40%);}
+  header{padding:20px 16px;color:var(--ink);text-align:center;border-bottom:1px solid #1f2937}
+  header h1{margin:0;font-size:clamp(20px,4vw,28px)}
+  header p{margin:.25rem 0 0;color:#cbd5e1}
+  main{max-width:980px;margin:24px auto;padding:0 16px 48px;color:var(--ink)}
+  .card{background:rgba(17,24,39,.7);backdrop-filter: blur(6px);border:1px solid #1f2937;border-radius:14px;padding:18px;margin-bottom:18px}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .row > *{flex:1}
+  .controls .row > *{min-width:180px}
+  label{display:block;font-size:.9rem;color:#cbd5e1;margin-bottom:.35rem}
+  select,input,textarea,button{width:100%;padding:12px 12px;border-radius:10px;border:1px solid #263042;background:#0b1220;color:var(--ink)}
+  textarea{min-height:120px;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace}
+  button{cursor:pointer;border:1px solid #263042;background:linear-gradient(180deg,#0ea5e9,#0891b2);color:white;font-weight:600}
+  button.secondary{background:#0b1220}
+  .pill{display:inline-flex;align-items:center;gap:6px;background:#0b1220;border:1px solid #263042;color:#cbd5e1;border-radius:999px;padding:6px 10px;font-size:.85rem}
+  .quiz .prompt{font-size:clamp(18px,4vw,26px);font-weight:700;margin:8px 0 12px}
+  .feedback{margin-top:8px;font-weight:600}
+  .ok{color:var(--ok)} .no{color:var(--no)} .warn{color:var(--warn)}
+  .score{display:flex;gap:10px;flex-wrap:wrap}
+  .score .pill strong{color:#fff}
+  .grid{display:grid;grid-template-columns:1fr;gap:10px}
+  @media (min-width:720px){.grid{grid-template-columns:1fr 1fr}}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:10px;border-bottom:1px solid #1f2937}
+  th{color:#93c5fd;text-align:left}
+  .muted{color:#9ca3af}
+  .mini{font-size:.85rem}
+  .footer-note{color:#9ca3af;font-size:.9rem}
+  .tag{display:inline-block;border:1px dashed #334155;padding:2px 8px;border-radius:999px;margin-left:6px;color:#cbd5e1}
+</style>
+</head>
+<body>
+<header>
+  <h1>Quiz de Capitais do Mundo</h1>
+  <p>Treina: País → Capital, Capital → País, ou Misturar. Mantém o ritmo, aprende, e diverte-te.</p>
+</header>
+
+<main>
+  <!-- CONTROLOS -->
+  <section class="card controls">
+    <div class="row">
+      <div>
+        <label for="mode">Modo</label>
+        <select id="mode">
+          <option value="country_to_capital">País → Capital</option>
+          <option value="capital_to_country">Capital → País</option>
+          <option value="mixed" selected>Misturar</option>
+        </select>
+      </div>
+      <div>
+        <label for="region">Região</label>
+        <select id="region">
+          <option value="all" selected>Global (todas)</option>
+          <option value="Africa">África</option>
+          <option value="Americas">Américas</option>
+          <option value="Asia">Ásia</option>
+          <option value="Europe">Europa</option>
+          <option value="Oceania">Oceânia</option>
+        </select>
+      </div>
+      <div>
+        <label for="limit">N.º de perguntas</label>
+        <select id="limit">
+          <option>10</option><option selected>20</option><option>30</option><option>50</option><option>100</option><option>∞ treino livre</option>
+        </select>
+      </div>
+      <div>
+        <label for="shuffle">Ordem</label>
+        <select id="shuffle">
+          <option value="random" selected>Aleatória</option>
+          <option value="alpha">Alfabética</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <button id="startBtn">Começar treino</button>
+      <button id="resetBtn" class="secondary">Reiniciar</button>
+      <span class="pill"><span>Ajuda:</span> <span class="mini">podes importar CSV próprio abaixo</span></span>
+    </div>
+  </section>
+
+  <!-- QUIZ -->
+  <section class="card quiz" id="quiz" hidden>
+    <div class="score">
+      <span class="pill">Pergunta: <strong id="qIndex">1</strong></span>
+      <span class="pill">Corretas: <strong id="qRight">0</strong></span>
+      <span class="pill">Erradas: <strong id="qWrong">0</strong></span>
+      <span class="pill">Precisão: <strong id="qAcc">0%</strong></span>
+    </div>
+    <div class="prompt" id="prompt">—</div>
+    <div class="row">
+      <input id="answer" type="text" placeholder="Escreve a resposta…" autocomplete="off" />
+      <button id="checkBtn">Verificar</button>
+      <button id="skipBtn" class="secondary">Saltar</button>
+    </div>
+    <div id="feedback" class="feedback"></div>
+  </section>
+
+  <!-- REVISÃO -->
+  <section class="card" id="review" hidden>
+    <h3>Revisão rápida</h3>
+    <div class="mini muted" id="reviewNote">As tuas respostas vão aparecer aqui.</div>
+    <div class="grid" id="reviewList"></div>
+  </section>
+
+  <!-- LISTA / PESQUISA -->
+  <section class="card">
+    <div class="row">
+      <div>
+        <label for="search">Pesquisar País/Capital</label>
+        <input id="search" type="text" placeholder="Ex.: Portugal, Camberra, Hanói…" />
+      </div>
+      <div style="flex:0 0 180px;align-self:flex-end;">
+        <button id="exportBtn" title="Exporta o teu dataset (CSV)">Exportar CSV</button>
+      </div>
+    </div>
+    <div class="mini muted">Dica: clica nos cabeçalhos para ordenar.</div>
+    <div style="overflow:auto;margin-top:8px">
+      <table id="dataTable">
+        <thead>
+          <tr>
+            <th data-sort="country">País</th>
+            <th data-sort="capital">Capital</th>
+            <th data-sort="region">Região</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- IMPORTADOR -->
+  <section class="card">
+    <h3>Importar/Adicionar dados (CSV)</h3>
+    <p class="footer-note">
+      Formato suportado: <code>País,Capital,Região</code>. Exemplos de regiões: <em>Europa, Asia, Africa, Americas, Oceania</em>.
+      Podes colar aqui uma lista maior para ficares com “todas as capitais”.
+      <span class="tag">Seguro: tudo fica no teu navegador</span>
+    </p>
+    <textarea id="csvInput" placeholder="Ex.:
+Portugal, Lisboa, Europe
+Brasil, Brasília, Americas
+Vietname, Hanói, Asia
+"></textarea>
+    <div class="row">
+      <button id="importBtn">Importar/Adicionar</button>
+      <button id="clearBtn" class="secondary">Limpar dados personalizados</button>
+      <span class="muted mini" id="importMsg"></span>
+    </div>
+  </section>
+
+  <p class="footer-note">Feito com carinho. Bons treinos! 🌍</p>
+</main>
+
+<script>
+/** Dataset base (compacto). Podes ampliar via importador CSV. */
+const BASE_DATA = [
+  // Europe
+  {country:"Portugal", capital:"Lisboa", region:"Europe"},
+  {country:"Espanha", capital:"Madrid", region:"Europe"},
+  {country:"França", capital:"Paris", region:"Europe"},
+  {country:"Alemanha", capital:"Berlim", region:"Europe"},
+  {country:"Itália", capital:"Roma", region:"Europe"},
+  {country:"Reino Unido", capital:"Londres", region:"Europe"},
+  {country:"Irlanda", capital:"Dublin", region:"Europe"},
+  {country:"Países Baixos", capital:"Amesterdão", region:"Europe"},
+  {country:"Bélgica", capital:"Bruxelas", region:"Europe"},
+  {country:"Suíça", capital:"Berna", region:"Europe"},
+  {country:"Suécia", capital:"Estocolmo", region:"Europe"},
+  {country:"Noruega", capital:"Oslo", region:"Europe"},
+  {country:"Finlândia", capital:"Helsínquia", region:"Europe"},
+  {country:"Dinamarca", capital:"Copenhaga", region:"Europe"},
+  {country:"Áustria", capital:"Viena", region:"Europe"},
+  {country:"Hungria", capital:"Budapeste", region:"Europe"},
+  {country:"Polónia", capital:"Varsóvia", region:"Europe"},
+  {country:"República Checa", capital:"Praga", region:"Europe"},
+  {country:"Eslováquia", capital:"Bratislava", region:"Europe"},
+  {country:"Eslovénia", capital:"Liubliana", region:"Europe"},
+  {country:"Croácia", capital:"Zagrebe", region:"Europe"},
+  {country:"Grécia", capital:"Atenas", region:"Europe"},
+  {country:"Roménia", capital:"Bucareste", region:"Europe"},
+  {country:"Bulgária", capital:"Sófia", region:"Europe"},
+  {country:"Islândia", capital:"Reiquiavique", region:"Europe"},
+  {country:"Ucrânia", capital:"Quieve", region:"Europe"},
+  {country:"Sérvia", capital:"Belgrado", region:"Europe"},
+  // Americas
+  {country:"Estados Unidos", capital:"Washington, D.C.", region:"Americas"},
+  {country:"Canadá", capital:"Ottawa", region:"Americas"},
+  {country:"México", capital:"Cidade do México", region:"Americas"},
+  {country:"Brasil", capital:"Brasília", region:"Americas"},
+  {country:"Argentina", capital:"Buenos Aires", region:"Americas"},
+  {country:"Chile", capital:"Santiago", region:"Americas"},
+  {country:"Peru", capital:"Lima", region:"Americas"},
+  {country:"Colômbia", capital:"Bogotá", region:"Americas"},
+  {country:"Uruguai", capital:"Montevideu", region:"Americas"},
+  {country:"Paraguai", capital:"Assunção", region:"Americas"},
+  {country:"Bolívia", capital:"Sucre", region:"Americas"}, // (sede constitucional; La Paz: sede do governo)
+  {country:"Venezuela", capital:"Caracas", region:"Americas"},
+  {country:"Cuba", capital:"Havana", region:"Americas"},
+  {country:"República Dominicana", capital:"Santo Domingo", region:"Americas"},
+  // Africa
+  {country:"Angola", capital:"Luanda", region:"Africa"},
+  {country:"Moçambique", capital:"Maputo", region:"Africa"},
+  {country:"Cabo Verde", capital:"Praia", region:"Africa"},
+  {country:"Guiné-Bissau", capital:"Bissau", region:"Africa"},
+  {country:"São Tomé e Príncipe", capital:"São Tomé", region:"Africa"},
+  {country:"Nigéria", capital:"Abuja", region:"Africa"},
+  {country:"Egito", capital:"Cairo", region:"Africa"},
+  {country:"África do Sul", capital:"Pretória", region:"Africa"},
+  {country:"Quénia", capital:"Nairóbi", region:"Africa"},
+  {country:"Etiópia", capital:"Adis Abeba", region:"Africa"},
+  {country:"Gana", capital:"Acra", region:"Africa"},
+  {country:"Marrocos", capital:"Rabat", region:"Africa"},
+  {country:"Tunísia", capital:"Túnis", region:"Africa"},
+  {country:"Senegal", capital:"Dacar", region:"Africa"},
+  // Asia
+  {country:"China", capital:"Pequim", region:"Asia"},
+  {country:"Japão", capital:"Tóquio", region:"Asia"},
+  {country:"Coreia do Sul", capital:"Seul", region:"Asia"},
+  {country:"Coreia do Norte", capital:"Pionguiangue", region:"Asia"},
+  {country:"Vietname", capital:"Hanói", region:"Asia"},
+  {country:"Tailândia", capital:"Banguecoque", region:"Asia"},
+  {country:"Índia", capital:"Nova Deli", region:"Asia"},
+  {country:"Indonésia", capital:"Jacarta", region:"Asia"},
+  {country:"Filipinas", capital:"Manila", region:"Asia"},
+  {country:"Arábia Saudita", capital:"Riad", region:"Asia"},
+  {country:"Emirados Árabes Unidos", capital:"Abu Dabi", region:"Asia"},
+  {country:"Turquia", capital:"Ancara", region:"Asia"},
+  {country:"Israel", capital:"Jerusalém", region:"Asia"},
+  {country:"Irão", capital:"Teerão", region:"Asia"},
+  {country:"Iraque", capital:"Bagdade", region:"Asia"},
+  {country:"Paquistão", capital:"Islamabad", region:"Asia"},
+  {country:"Bangladeche", capital:"Daca", region:"Asia"},
+  {country:"Sri Lanca", capital:"Sri Jaiavardenapura-Cota", region:"Asia"},
+  {country:"Nepal", capital:"Catmandu", region:"Asia"},
+  // Oceania
+  {country:"Austrália", capital:"Camberra", region:"Oceania"},
+  {country:"Nova Zelândia", capital:"Wellington", region:"Oceania"},
+  {country:"Fiji", capital:"Suva", region:"Oceania"},
+  {country:"Papua-Nova Guiné", capital:"Port Moresby", region:"Oceania"},
+];
+
+const LS_KEY = "capitalsQuiz.data.v1";
+
+// Util
+const by = f => (a,b)=> (f(a)>f(b)?1:f(a)<f(b)?-1:0);
+const norm = s => (s||"").toString().trim().toLowerCase()
+  .normalize("NFD").replace(/\p{Diacritic}/gu,"");
+
+// Estado
+let DATA = loadData();
+let session = null;
+
+// DOM
+const els = {
+  mode: document.getElementById("mode"),
+  region: document.getElementById("region"),
+  limit: document.getElementById("limit"),
+  shuffle: document.getElementById("shuffle"),
+  startBtn: document.getElementById("startBtn"),
+  resetBtn: document.getElementById("resetBtn"),
+  quiz: document.getElementById("quiz"),
+  prompt: document.getElementById("prompt"),
+  answer: document.getElementById("answer"),
+  checkBtn: document.getElementById("checkBtn"),
+  skipBtn: document.getElementById("skipBtn"),
+  feedback: document.getElementById("feedback"),
+  qIndex: document.getElementById("qIndex"),
+  qRight: document.getElementById("qRight"),
+  qWrong: document.getElementById("qWrong"),
+  qAcc: document.getElementById("qAcc"),
+  review: document.getElementById("review"),
+  reviewList: document.getElementById("reviewList"),
+  reviewNote: document.getElementById("reviewNote"),
+  search: document.getElementById("search"),
+  exportBtn: document.getElementById("exportBtn"),
+  table: document.getElementById("dataTable").querySelector("tbody"),
+  headers: document.querySelectorAll("#dataTable thead th"),
+  csvInput: document.getElementById("csvInput"),
+  importBtn: document.getElementById("importBtn"),
+  clearBtn: document.getElementById("clearBtn"),
+  importMsg: document.getElementById("importMsg"),
+};
+
+// Inicializar tabela
+renderTable();
+
+// Eventos
+els.startBtn.addEventListener("click", start);
+els.resetBtn.addEventListener("click", reset);
+els.checkBtn.addEventListener("click", check);
+els.skipBtn.addEventListener("click", ()=> next(true));
+els.answer.addEventListener("keydown", e=>{ if(e.key==="Enter") check(); });
+els.search.addEventListener("input", renderTable);
+els.exportBtn.addEventListener("click", exportCSV);
+els.importBtn.addEventListener("click", importCSV);
+els.clearBtn.addEventListener("click", clearCustom);
+document.addEventListener("click", (e)=>{
+  if(e.target.matches("th[data-sort]")){
+    const key = e.target.getAttribute("data-sort");
+    const tbody = document.querySelector("#dataTable tbody");
+    const rows = Array.from(tbody.querySelectorAll("tr"));
+    const asc = e.target.dataset.asc !== "true";
+    rows.sort((r1,r2)=>{
+      const a = r1.querySelector(`td[data-key='${key}']`).dataset.val;
+      const b = r2.querySelector(`td[data-key='${key}']`).dataset.val;
+      return asc ? a.localeCompare(b) : b.localeCompare(a);
+    });
+    tbody.innerHTML=""; rows.forEach(r=>tbody.appendChild(r));
+    e.target.dataset.asc = asc;
+  }
+});
+
+// Funções principais
+function start(){
+  const region = els.region.value;
+  const mode = els.mode.value;
+  const limitVal = els.limit.value;
+  let pool = DATA.filter(d=> region==="all" ? true : d.region===region);
+  if(els.shuffle.value==="alpha"){
+    pool = pool.slice().sort(by(d=>norm(d.country)));
+  } else {
+    shuffle(pool);
+  }
+  const total = (limitVal.includes("∞") ? Infinity : Number(limitVal));
+  session = {
+    mode, region, pool, total,
+    idx:0, right:0, wrong:0, history:[]
+  };
+  els.quiz.hidden = false;
+  els.review.hidden = false;
+  els.feedback.textContent = "";
+  els.reviewList.innerHTML = "";
+  els.reviewNote.textContent = "As tuas respostas vão aparecer aqui.";
+  next();
+}
+
+function reset(){
+  session = null;
+  els.quiz.hidden = true;
+  els.review.hidden = true;
+  els.feedback.textContent = "";
+  els.answer.value = "";
+}
+
+function getQuestion(item, mode){
+  if(mode==="country_to_capital") return {q:`Capital de ${item.country}?`, a:item.capital, flip:false};
+  if(mode==="capital_to_country") return {q:`${item.capital} é capital de que país?`, a:item.country, flip:true};
+  // mixed
+  return Math.random()<.5
+    ? {q:`Capital de ${item.country}?`, a:item.capital, flip:false}
+    : {q:`${item.capital} é capital de que país?`, a:item.country, flip:true};
+}
+
+function next(skipped=false){
+  if(!session) return;
+  // limite
+  if(session.total!==Infinity && session.idx>=session.total) {
+    finish();
+    return;
+  }
+  const item = session.pool[session.idx % session.pool.length];
+  session.current = item;
+  session.q = getQuestion(item, session.mode);
+  els.prompt.textContent = session.q.q;
+  els.answer.value = "";
+  els.answer.focus();
+  els.qIndex.textContent = session.idx+1;
+  updateScore();
+  if(skipped){
+    pushReview(item, "—", session.q.a, false, true);
+  }
+}
+
+function check(){
+  if(!session) return;
+  const guessRaw = els.answer.value;
+  const correct = session.q.a;
+  const ok = equalAnswer(guessRaw, correct);
+  if(ok) {
+    session.right++;
+    els.feedback.innerHTML = `<span class="ok">✔ Correto!</span> ${niceCorrect(correct)}`;
+  } else {
+    session.wrong++;
+    els.feedback.innerHTML = `<span class="no">✘ Não é bem.</span> Resposta certa: <strong>${correct}</strong>`;
+  }
+  pushReview(session.current, guessRaw, correct, ok, false);
+  session.idx++;
+  updateScore();
+  setTimeout(()=> next(), 500);
+}
+
+function finish(){
+  els.feedback.innerHTML = `<span class="ok">Sessão concluída!</span> Pontuação final: <strong>${session.right}</strong> certas, <strong>${session.wrong}</strong> erradas. Precisão <strong>${accuracy(session)}%</strong>.`;
+}
+
+function updateScore(){
+  els.qRight.textContent = session?.right ?? 0;
+  els.qWrong.textContent = session?.wrong ?? 0;
+  els.qAcc.textContent = `${accuracy(session)}%`;
+}
+
+function accuracy(s){
+  if(!s) return 0;
+  const tot = s.right + s.wrong;
+  return tot? Math.round((s.right/tot)*100):0;
+}
+
+function pushReview(item, guess, correct, ok, skipped){
+  els.reviewNote.textContent = "";
+  const card = document.createElement("div");
+  card.className = "card";
+  card.innerHTML = `
+    <div><strong>${item.country}</strong> — <span class="muted">${item.capital}</span> <span class="tag">${item.region}</span></div>
+    <div class="mini">Pergunta: <em>${els.prompt.textContent}</em></div>
+    <div class="mini">Tua resposta: <strong>${guess||"—"}</strong> ${skipped?'<span class="warn">(saltada)</span>': ok?'<span class="ok">(certa)</span>':'<span class="no">(errada)</span>'}</div>
+    <div class="mini">Correta: <strong>${correct}</strong></div>`;
+  els.reviewList.prepend(card);
+}
+
+function niceCorrect(ans){
+  return `Resposta: <strong>${ans}</strong>`;
+}
+
+function equalAnswer(a,b){
+  // aceita variantes com/sem acentos, pontuação, espaços, e tolera pequenas diferenças
+  const na = norm(a).replace(/[^\p{L}\p{N}\s]/gu,"").replace(/\s+/g," ").trim();
+  const nb = norm(b).replace(/[^\p{L}\p{N}\s]/gu,"").replace(/\s+/g," ").trim();
+  if(!na) return false;
+  if(na===nb) return true;
+  // tolerância: “washington dc” vs “washington, d.c.”
+  return levenshtein(na, nb) <= 2;
+}
+
+// Tabela / Pesquisa
+function renderTable(){
+  const q = norm(els.search.value||"");
+  const rows = DATA
+    .filter(d=> !q || norm(d.country).includes(q) || norm(d.capital).includes(q) || norm(d.region).includes(q))
+    .map(d=> `<tr>
+      <td data-key="country" data-val="${d.country.toLowerCase()}">${d.country}</td>
+      <td data-key="capital" data-val="${d.capital.toLowerCase()}">${d.capital}</td>
+      <td data-key="region" data-val="${d.region.toLowerCase()}">${regionPt(d.region)}</td>
+    </tr>`).join("");
+  els.table.innerHTML = rows || `<tr><td colspan="3" class="muted">Sem resultados…</td></tr>`;
+}
+
+function regionPt(r){
+  return ({Africa:"África",Americas:"Américas",Asia:"Ásia",Europe:"Europa",Oceania:"Oceânia"})[r]||r;
+}
+
+// Importação / Exportação
+function importCSV(){
+  const txt = els.csvInput.value.trim();
+  if(!txt){ els.importMsg.textContent = "Nada para importar."; return; }
+  const lines = txt.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  let added = 0, skipped = 0;
+  for(const line of lines){
+    const parts = line.split(",").map(x=>x.trim()).filter(Boolean);
+    if(parts.length<2){ skipped++; continue; }
+    const [country, capital, regionRaw] = parts;
+    const region = normalizeRegion(regionRaw||"");
+    const item = {country, capital, region: region || "Europe"};
+    if(!exists(item)) { DATA.push(item); added++; } else { skipped++; }
+  }
+  saveData();
+  renderTable();
+  els.importMsg.textContent = `Importado: ${added}. Ignorado(s): ${skipped}.`;
+  els.csvInput.value = "";
+}
+function normalizeRegion(r){
+  const n = norm(r);
+  if(/europ/.test(n)) return "Europe";
+  if(/americ/.test(n)) return "Americas";
+  if(/afric/.test(n)) return "Africa";
+  if(/asia/.test(n)) return "Asia";
+  if(/oceani|austral/.test(n)) return "Oceania";
+  return "";
+}
+function exists({country,capital}){
+  const nC = norm(country), nK = norm(capital);
+  return DATA.some(d=> norm(d.country)===nC || (norm(d.capital)===nK && nK));
+}
+function exportCSV(){
+  const header = "País,Capital,Região\n";
+  const csv = header + DATA.map(d=> `${d.country},${d.capital},${regionPt(d.region)}`).join("\n");
+  const blob = new Blob([csv], {type:"text/csv;charset=utf-8;"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "capitais.csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+function clearCustom(){
+  localStorage.removeItem(LS_KEY);
+  DATA = BASE_DATA.slice();
+  renderTable();
+  els.importMsg.textContent = "Dados personalizados removidos. Dataset base restaurado.";
+}
+function saveData(){
+  localStorage.setItem(LS_KEY, JSON.stringify(DATA));
+}
+function loadData(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(raw){ return JSON.parse(raw); }
+  }catch(e){}
+  return BASE_DATA.slice();
+}
+
+// Utilidades
+function shuffle(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } }
+function levenshtein(a,b){
+  const m = a.length, n = b.length;
+  const dp = Array.from({length:m+1},()=>Array(n+1).fill(0));
+  for(let i=0;i<=m;i++) dp[i][0]=i;
+  for(let j=0;j<=n;j++) dp[0][j]=j;
+  for(let i=1;i<=m;i++){
+    for(let j=1;j<=n;j++){
+      const cost = a[i-1]===b[j-1]?0:1;
+      dp[i][j] = Math.min(
+        dp[i-1][j]+1,
+        dp[i][j-1]+1,
+        dp[i-1][j-1]+cost
+      );
+    }
+  }
+  return dp[m][n];
+}
+</script>
+</body>
+</html>
